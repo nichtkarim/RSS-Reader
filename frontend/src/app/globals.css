@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 243 75% 59%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 224 24% 9%;
+    --foreground: 210 20% 96%;
+    --card: 224 20% 12%;
+    --card-foreground: 210 20% 96%;
+    --popover: 224 20% 12%;
+    --popover-foreground: 210 20% 96%;
+    --primary: 243 75% 66%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 223 16% 18%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 223 16% 18%;
+    --muted-foreground: 218 11% 65%;
+    --accent: 223 16% 18%;
+    --accent-foreground: 210 20% 96%;
+    --destructive: 0 63% 49%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 223 14% 20%;
+    --input: 223 14% 20%;
+    --ring: 243 75% 66%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.prose-reader {
+  @apply text-base leading-7 text-foreground;
+}
+.prose-reader p { @apply mb-4; }
+.prose-reader a { @apply text-primary underline underline-offset-2 hover:opacity-80; }
+.prose-reader img { @apply rounded-md max-w-full h-auto my-4; }
+.prose-reader h1, .prose-reader h2, .prose-reader h3, .prose-reader h4 {
+  @apply font-semibold mt-6 mb-3 text-foreground;
+}
+.prose-reader h1 { @apply text-2xl; }
+.prose-reader h2 { @apply text-xl; }
+.prose-reader h3 { @apply text-lg; }
+.prose-reader blockquote {
+  @apply border-l-4 border-primary/30 pl-4 italic text-muted-foreground my-4;
+}
+.prose-reader ul, .prose-reader ol { @apply mb-4 pl-6 space-y-1; }
+.prose-reader ul { @apply list-disc; }
+.prose-reader ol { @apply list-decimal; }
+.prose-reader li { @apply leading-7; }
+.prose-reader pre {
+  @apply rounded-md bg-muted p-4 overflow-x-auto text-sm mb-4;
+}
+.prose-reader code {
+  @apply rounded bg-muted px-1.5 py-0.5 text-sm font-mono;
+}
+.prose-reader pre code {
+  @apply bg-transparent p-0;
+}
+.prose-reader hr { @apply my-6 border-border; }
+.prose-reader table { @apply w-full mb-4 border-collapse; }
+.prose-reader th, .prose-reader td { @apply border border-border px-3 py-2 text-left text-sm; }
+.prose-reader th { @apply bg-muted font-medium; }
+.prose-reader iframe { @apply rounded-md max-w-full my-4; }
+.prose-reader figure { @apply my-4; }
+.prose-reader figcaption { @apply text-sm text-muted-foreground text-center mt-2; }
