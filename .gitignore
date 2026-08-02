@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Local helper runtime artifacts
+.dev/
+
+# Python environments and bytecode
+.venv/
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+
+# Local backend runtime data
+backend/.env
+backend/.env.local
+backend/rssreader.db
+
+# Logs and pid files
+*.log
+*.pid

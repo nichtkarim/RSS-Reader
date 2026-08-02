@@ -15,7 +15,21 @@ describe("YouTubeEmbed", () => {
     await userEvent.click(screen.getByRole("button", { name: /video abspielen/i }));
     const iframe = screen.getByTitle("Testvideo");
     expect(iframe).toBeInTheDocument();
-    expect(iframe).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(iframe).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&rel=0&modestbranding=1");
+  });
+
+  it("nutzt youtube.com im SponsorBlock-Kompatibilitätsmodus", async () => {
+    render(
+      <YouTubeEmbed
+        url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        title="Testvideo"
+        privacyEnhanced
+        sponsorBlockCompatible
+      />
+    );
+    await userEvent.click(screen.getByRole("button", { name: /video abspielen/i }));
+    const iframe = screen.getByTitle("Testvideo");
+    expect(iframe).toHaveAttribute("src", "https://www.youtube.com/embed/dQw4w9WgXcQ?enablejsapi=1&rel=0&modestbranding=1");
   });
 
   it("rendert nichts bei ungültiger URL", () => {

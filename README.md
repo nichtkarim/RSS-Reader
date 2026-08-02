@@ -9,6 +9,19 @@ Zentraler Content-Hub für RSS 2.0, RSS 1.0/RDF, Atom, JSON Feed, YouTube-Kanäl
 
 ## Schnellstart (lokal)
 
+**Ein-Kommando-Start (empfohlen):**
+```bash
+chmod +x dev
+./dev
+# optional: ./dev --force   # beendet Prozesse auf 8000/3000
+# optional: ./dev --detach  # startet im Hintergrund
+# optional: ./dev --stop    # stoppt Hintergrund-Prozesse
+```
+
+**macOS Doppelklick-Start:**
+- Starte [Start-RSS-Reader.command](Start-RSS-Reader.command) per Doppelklick.
+- Stoppen per Doppelklick auf [Stop-RSS-Reader.command](Stop-RSS-Reader.command).
+
 **Backend:**
 ```bash
 cd backend

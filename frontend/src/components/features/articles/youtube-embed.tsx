@@ -9,16 +9,20 @@ export function YouTubeEmbed({
   url,
   title,
   privacyEnhanced = true,
+  sponsorBlockCompatible = false,
 }: {
   url: string;
   title: string;
   privacyEnhanced?: boolean;
+  sponsorBlockCompatible?: boolean;
 }) {
   const [loaded, setLoaded] = useState(false);
   const videoId = extractYouTubeVideoId(url);
   if (!videoId) return null;
 
-  const host = privacyEnhanced ? "www.youtube-nocookie.com" : "www.youtube.com";
+  // SponsorBlock-Erweiterungen erkennen eingebettete Videos auf youtube.com
+  // deutlich zuverlässiger als auf youtube-nocookie.com.
+  const host = sponsorBlockCompatible ? "www.youtube.com" : (privacyEnhanced ? "www.youtube-nocookie.com" : "www.youtube.com");
 
   if (!loaded) {
     return (
@@ -44,7 +48,7 @@ export function YouTubeEmbed({
 
   return (
     <iframe
-      src={`https://${host}/embed/${videoId}`}
+      src={`https://${host}/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1`}
       title={title}
       loading="lazy"
       allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

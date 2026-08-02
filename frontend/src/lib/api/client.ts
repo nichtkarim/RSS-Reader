@@ -110,6 +110,8 @@ export const api = {
     get: (id: string) => request<FeedItem>(`/items/${id}`),
     setState: (id: string, patch: { is_read?: boolean; is_starred?: boolean; is_archived?: boolean }) =>
       request<FeedItem>(`/items/${id}/state`, { method: "PATCH", body: JSON.stringify(patch) }),
+    setShortFlag: (id: string, is_short: boolean) =>
+      request<FeedItem>(`/items/${id}/short`, { method: "PATCH", body: JSON.stringify({ is_short }) }),
     bulkAction: (ids: string[], action: string) =>
       request<void>("/items/bulk-action", { method: "POST", body: JSON.stringify({ ids, action }) }),
   },

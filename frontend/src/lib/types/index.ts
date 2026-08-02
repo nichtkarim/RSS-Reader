@@ -72,6 +72,8 @@ export interface FeedItem {
   published_at: string | null;
   updated_at: string;
   created_at: string;
+  is_short: boolean;
+  is_short_manual?: boolean | null;
   // angereichert clientseitig
   feed?: Pick<Feed, "id" | "title" | "icon_url" | "provider">;
   state?: UserFeedItemState;

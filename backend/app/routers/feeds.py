@@ -124,12 +124,15 @@ async def update_feed(feed_id: str, body: FeedUpdateIn, user: User = Depends(get
     if not feed or feed.owner_id != user.id:
         raise HTTPException(404, "Feed nicht gefunden.")
     for field, value in body.model_dump(exclude_unset=True).items():
-        if field == "icon_type":
-            meta = feed.metadata_json or {}
-            meta["icon_type"] = value
+        if field in ("icon_type", "hide_shorts"):
+            # Wichtig: neue Dict-Instanz erzeugen, damit SQLAlchemy die JSON-
+            # Änderung zuverlässig als dirty erkennt.
+            meta = dict(feed.metadata_json or {})
+            meta[field] = value
             feed.metadata_json = meta
         else:
             setattr(feed, field, value)
+
     await db.commit()
     return await _to_out(db, feed, user.id)
 

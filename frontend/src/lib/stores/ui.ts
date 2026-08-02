@@ -3,6 +3,8 @@ import { create } from "zustand";
 interface UiState {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
+  feedsExpanded: boolean;
+  setFeedsExpanded: (open: boolean) => void;
   selectedItemId: string | null;
   setSelectedItemId: (id: string | null) => void;
   selectedIds: Set<string>;
@@ -21,6 +23,8 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   sidebarOpen: false,
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  feedsExpanded: true,
+  setFeedsExpanded: (open) => set({ feedsExpanded: open }),
   selectedItemId: null,
   setSelectedItemId: (id) => set({ selectedItemId: id }),
   selectedIds: new Set<string>(),

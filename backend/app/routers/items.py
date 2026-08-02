@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
@@ -7,13 +8,49 @@ from sqlalchemy.orm import selectinload
 
 from app.db import get_db
 from app.models import Feed, FeedItem, User, UserFeedItemState
-from app.schemas import BulkActionIn, FeedRef, ItemOut, ItemStateIn, StateOut
+from app.schemas import BulkActionIn, FeedRef, ItemOut, ItemShortFlagIn, ItemStateIn, StateOut
 from app.services.auth import get_current_user
 
 router = APIRouter(prefix="/items", tags=["items"])
 
+SHORTS_HASHTAG_RE = re.compile(r"#shorts?\b", re.I)
+
+
+def _infer_short(item: FeedItem) -> bool:
+    if item.media_type != "video":
+        return False
+    text = " ".join(filter(None, [item.title, item.summary, item.content_text]))
+    url_text = " ".join(filter(None, [item.canonical_url, item.media_url]))
+    return bool(SHORTS_HASHTAG_RE.search(text) or "/shorts/" in url_text.lower())
+
+
+def _short_flags(item: FeedItem) -> tuple[bool, bool | None]:
+    payload = dict(item.raw_payload_json or {})
+    manual = payload.get("is_short_manual")
+    manual_bool = bool(manual) if isinstance(manual, bool) else None
+    if manual_bool is not None:
+        return manual_bool, manual_bool
+    payload_short = payload.get("is_short") if isinstance(payload.get("is_short"), bool) else None
+    # Payload kann false-negatives enthalten (z. B. aeltere Heuristik).
+    # Deshalb gilt: true, wenn Payload true ODER Heuristik true ist.
+    inferred = bool(payload_short is True or _infer_short(item))
+    return inferred, None
+
+
+def _should_hide_short(item: FeedItem, current_filter: str) -> bool:
+    # In der Archiv-Ansicht weiterhin sichtbar lassen, damit Nutzer die
+    # Markierung bei Bedarf korrigieren können.
+    if current_filter == "archived":
+        return False
+    hide_shorts = bool((item.feed.metadata_json or {}).get("hide_shorts")) if item.feed else False
+    if not hide_shorts:
+        return False
+    is_short, _ = _short_flags(item)
+    return is_short
+
 
 def _to_out(item: FeedItem, state: UserFeedItemState | None) -> ItemOut:
+    is_short, is_short_manual = _short_flags(item)
     return ItemOut(
         id=item.id, feed_id=item.feed_id, external_id=item.external_id, guid=item.guid,
         title=item.title, author=item.author, summary=item.summary,
@@ -21,6 +58,7 @@ def _to_out(item: FeedItem, state: UserFeedItemState | None) -> ItemOut:
         canonical_url=item.canonical_url, media_type=item.media_type,
         media_url=item.media_url, thumbnail_url=item.thumbnail_url,
         published_at=item.published_at, created_at=item.created_at, updated_at=item.updated_at,
+        is_short=is_short, is_short_manual=is_short_manual,
         feed=FeedRef(id=item.feed.id, title=item.feed.title, icon_url=item.feed.icon_url, provider=item.feed.provider) if item.feed else None,
         state=StateOut.model_validate(state) if state else None,
     )
@@ -87,11 +125,30 @@ async def list_items(
 
     # einfache Cursor-Pagination über Offset-Cursor
     offset = int(cursor) if cursor and cursor.isdigit() else 0
-    result = await db.execute(q.offset(offset).limit(limit + 1))
-    rows = result.all()
+    scan_offset = offset
+    rows: list[tuple[FeedItem, UserFeedItemState | None]] = []
+    chunk = max(limit + 1, 20)
+
+    # Wir paginieren ueber die Rohmenge und filtern Shorts danach raus.
+    # So bleiben Cursor robust, auch wenn viele Shorts ausgeblendet werden.
+    while len(rows) < (limit + 1):
+        result = await db.execute(q.offset(scan_offset).limit(chunk))
+        batch = result.all()
+        if not batch:
+            break
+        scan_offset += len(batch)
+        for item, state in batch:
+            if _should_hide_short(item, filter):
+                continue
+            rows.append((item, state))
+            if len(rows) >= (limit + 1):
+                break
+        if len(batch) < chunk:
+            break
+
     has_more = len(rows) > limit
     rows = rows[:limit]
-    next_cursor = str(offset + limit) if has_more else None
+    next_cursor = str(scan_offset) if has_more else None
     return {
         "items": [_to_out(item, state) for item, state in rows],
         "next_cursor": next_cursor,
@@ -163,6 +220,32 @@ async def set_state(item_id: str, body: ItemStateIn, user: User = Depends(get_cu
             )
 
     state = await _apply_state(db, user.id, item_id, body)
+    await db.commit()
+    return _to_out(item, state)
+
+
+@router.patch("/{item_id}/short", response_model=ItemOut)
+async def set_short_flag(item_id: str, body: ItemShortFlagIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(FeedItem).options(selectinload(FeedItem.feed)).where(FeedItem.id == item_id)
+    )
+    item = result.scalar_one_or_none()
+    if not item or item.feed.owner_id != user.id:
+        raise HTTPException(404, "Artikel nicht gefunden.")
+
+    payload = dict(item.raw_payload_json or {})
+    payload["is_short_manual"] = body.is_short
+    item.raw_payload_json = payload
+
+    state = (await db.execute(
+        select(UserFeedItemState).where(
+            UserFeedItemState.feed_item_id == item_id, UserFeedItemState.user_id == user.id
+        )
+    )).scalar_one_or_none()
+    if not state:
+        state = UserFeedItemState(user_id=user.id, feed_item_id=item_id)
+        db.add(state)
+
     await db.commit()
     return _to_out(item, state)
 

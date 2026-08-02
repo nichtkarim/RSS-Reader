@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive, Bookmark, BookOpen, FileDown, FileUp, Folder, Inbox, Plug, Rss, Settings, Tag,
-  Youtube, Headphones, Globe,
+  Youtube, Headphones, Globe, ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFeeds, useFolders, useTags } from "@/lib/hooks/queries";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { useUiStore } from "@/lib/stores/ui";
 
 const mainNav = [
   { href: "/articles", label: "Alle Artikel", icon: Inbox },
@@ -51,6 +52,7 @@ export function SidebarContent() {
   const { data: feeds } = useFeeds();
   const { data: folders } = useFolders();
   const { data: tags } = useTags();
+  const { feedsExpanded, setFeedsExpanded } = useUiStore();
   const unreadTotal = feeds?.reduce((s, f) => s + (f.unread_count ?? 0), 0);
 
   return (
@@ -76,20 +78,45 @@ export function SidebarContent() {
       ))}
 
       <Separator className="my-2" />
-      <p className="px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Feeds</p>
+      <div className="flex items-center justify-between px-3 py-1">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Feeds</p>
+        <button
+          type="button"
+          onClick={() => setFeedsExpanded(!feedsExpanded)}
+          aria-label={feedsExpanded ? "Feed-Liste einklappen" : "Feed-Liste ausklappen"}
+          aria-expanded={feedsExpanded}
+          className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 transition-transform duration-300",
+              feedsExpanded ? "rotate-0" : "-rotate-90"
+            )}
+            aria-hidden
+          />
+        </button>
+      </div>
       <NavLink href="/feeds" label="Feeds verwalten" icon={Rss} />
-      {feeds?.map((f) => {
-        const meta = (f.metadata_json as Record<string, unknown> | null) || {};
-        const iconType = (meta.icon_type as string) || meta.feed_type as string || "";
-        const FeedIcon = iconType === "youtube" || f.provider === "youtube" ? Youtube
-          : iconType === "podcast" ? Headphones
-          : iconType === "rss" || iconType === "globe" ? Globe
-          : Rss;
-        return (
-          <NavLink key={f.id} href={`/feeds/${f.id}`} label={f.title} icon={FeedIcon} count={f.unread_count} />
-        );
-      })}
-      <NavLink href="/feeds/add" label="Feed hinzufügen" icon={FileUp} />
+      <div
+        aria-hidden={!feedsExpanded}
+        className={cn(
+          "overflow-hidden transition-all duration-300 motion-reduce:transition-none",
+          feedsExpanded ? "max-h-[200vh] opacity-100" : "max-h-0 opacity-0"
+        )}
+      >
+        {feeds?.map((f) => {
+          const meta = (f.metadata_json as Record<string, unknown> | null) || {};
+          const iconType = (meta.icon_type as string) || meta.feed_type as string || "";
+          const FeedIcon = iconType === "youtube" || f.provider === "youtube" ? Youtube
+            : iconType === "podcast" ? Headphones
+            : iconType === "rss" || iconType === "globe" ? Globe
+            : Rss;
+          return (
+            <NavLink key={f.id} href={`/feeds/${f.id}`} label={f.title} icon={FeedIcon} count={f.unread_count} />
+          );
+        })}
+        <NavLink href="/feeds/add" label="Feed hinzufügen" icon={FileUp} />
+      </div>
 
       <Separator className="my-2" />
       <p className="px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Tags</p>

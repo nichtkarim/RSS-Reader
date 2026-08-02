@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Archive, ArchiveRestore, BookOpen, ExternalLink, Star, LetterText } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Archive, ArchiveRestore, BookOpen, ExternalLink, Star, LetterText, Clapperboard, Headphones } from "lucide-react";
 import type { FeedItem } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,12 +11,15 @@ import {
 } from "@/components/ui/dialog";
 import { YouTubeEmbed } from "./youtube-embed";
 import { AudioPlayer } from "./audio-player";
+import { YouTubeAudioPlayer } from "./youtube-audio-player";
 import { useItemStateMutation } from "@/lib/hooks/queries";
 import { useUiStore } from "@/lib/stores/ui";
 import { EmptyState } from "@/components/states/empty-state";
 import { api, ApiRequestError } from "@/lib/api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+
+const YT_AUDIO_MODE_KEY = "rr_youtube_audio_mode";
 
 type UnstarBtnProps = {
   item: FeedItem;
@@ -61,6 +64,24 @@ export function ArticleReader({ item }: { item: FeedItem | undefined }) {
   const qc = useQueryClient();
   const { readerMode, setReaderMode } = useUiStore();
   const [confirmUnstarOpen, setConfirmUnstarOpen] = useState(false);
+  const [youtubeAudioMode, setYouTubeAudioMode] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(YT_AUDIO_MODE_KEY);
+      setYouTubeAudioMode(raw === "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(YT_AUDIO_MODE_KEY, youtubeAudioMode ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  }, [youtubeAudioMode]);
 
   if (!item) {
     return (
@@ -100,6 +121,35 @@ export function ArticleReader({ item }: { item: FeedItem | undefined }) {
             {s?.is_archived ? <ArchiveRestore /> : <Archive />}
             {s?.is_archived ? "Wiederherstellen" : "Archivieren"}
           </Button>
+          {item.media_type === "video" && (
+            <Button
+              variant="outline" size="sm"
+              aria-pressed={item.is_short}
+              onClick={async () => {
+                try {
+                  await api.items.setShortFlag(item.id, !item.is_short);
+                  qc.invalidateQueries({ queryKey: ["items"] });
+                  toast.success(!item.is_short ? "Als Short markiert." : "Short-Markierung entfernt.");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Fehler.");
+                }
+              }}
+            >
+              <Clapperboard />
+              {item.is_short ? "Short-Markierung entfernen" : "Als Short markieren"}
+            </Button>
+          )}
+          {item.media_type === "video" && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={youtubeAudioMode}
+              onClick={() => setYouTubeAudioMode((v) => !v)}
+            >
+              <Headphones />
+              {youtubeAudioMode ? "Videoansicht" : "Als Audio abspielen"}
+            </Button>
+          )}
           {item.canonical_url && (
             <Button variant="ghost" size="sm" asChild>
               <a href={item.canonical_url} target="_blank" rel="noopener noreferrer">
@@ -121,7 +171,11 @@ export function ArticleReader({ item }: { item: FeedItem | undefined }) {
 
       {!readerMode && item.media_type === "video" && item.media_url && (
         <div className="mb-6">
-          <YouTubeEmbed url={item.media_url} title={item.title} privacyEnhanced />
+          {youtubeAudioMode ? (
+            <YouTubeAudioPlayer url={item.media_url} title={item.title} />
+          ) : (
+            <YouTubeEmbed url={item.media_url} title={item.title} privacyEnhanced={false} sponsorBlockCompatible />
+          )}
         </div>
       )}
       {!readerMode && item.media_type === "audio" && item.media_url && (

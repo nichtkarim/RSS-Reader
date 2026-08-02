@@ -38,6 +38,24 @@ YOUTUBE_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 <author><name>Testkanal</name></author></entry>
 </feed>"""
 
+YOUTUBE_RSS_WITH_SHORT = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+<title>Kanal</title>
+<entry><yt:videoId>aaaaaaaaaaa</yt:videoId><title>Normales Video</title>
+<link rel="alternate" href="https://www.youtube.com/watch?v=aaaaaaaaaaa"/>
+<id>yt:video:aaaaaaaaaaa</id><published>2024-01-05T00:00:00+00:00</published>
+<author><name>Testkanal</name></author></entry>
+<entry><yt:videoId>bbbbbbbbbbb</yt:videoId><title>Lustiger Clip #shorts</title>
+<link rel="alternate" href="https://www.youtube.com/watch?v=bbbbbbbbbbb"/>
+<id>yt:video:bbbbbbbbbbb</id><published>2024-01-06T00:00:00+00:00</published>
+<author><name>Testkanal</name></author></entry>
+<entry><yt:videoId>ccccccccccc</yt:videoId><title>Drittes Video</title>
+<link rel="alternate" href="https://www.youtube.com/watch?v=ccccccccccc"/>
+<id>yt:video:ccccccccccc</id><published>2024-01-07T00:00:00+00:00</published>
+<summary>Schaut mal #Shorts</summary>
+<author><name>Testkanal</name></author></entry>
+</feed>"""
+
 
 def test_parse_rss2():
     feed = parse_feed(RSS2, "https://blog.example.com/feed")
@@ -77,6 +95,17 @@ def test_youtube_item_detection():
     assert item.media_type == "video"
     assert "dQw4w9WgXcQ" in (item.media_url or "")
     assert item.thumbnail_url and "i.ytimg.com" in item.thumbnail_url
+    assert item.is_short is False
+
+
+def test_youtube_shorts_detection():
+    feed = parse_feed(YOUTUBE_RSS_WITH_SHORT, "https://www.youtube.com/feeds/videos.xml?channel_id=UCx")
+    normal, short_title, short_desc = feed.items
+    assert normal.is_short is False
+    # #shorts im Titel
+    assert short_title.is_short is True
+    # #Shorts (case-insensitiv) in der Beschreibung
+    assert short_desc.is_short is True
 
 
 def test_dedupe_key_stable():

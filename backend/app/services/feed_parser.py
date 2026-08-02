@@ -23,6 +23,9 @@ TRACKING_RE = re.compile(r"^(utm_|fbclid|gclid|mc_|ref$)", re.I)
 YOUTUBE_RE = re.compile(
     r"(?:youtube\.com/watch\?.*v=|youtu\.be/|youtube\.com/shorts/|youtube\.com/embed/)([A-Za-z0-9_-]{11})"
 )
+# Shorts-Heuristik: YouTube-RSS-Feeds markieren Shorts über #short(s)-Hashtags
+# in Titel oder Beschreibung. (Das RSS-Format selbst unterscheidet nicht.)
+SHORTS_HASHTAG_RE = re.compile(r"#shorts?\b", re.I)
 
 
 @dataclass
@@ -41,6 +44,7 @@ class ParsedItem:
     thumbnail_url: str | None
     published_at: datetime | None
     content_hash: str
+    is_short: bool = False
 
 
 @dataclass
@@ -253,6 +257,19 @@ def _parse_xml_feed(content: bytes, feed_url: str) -> ParsedFeed:
             entry.get("published_parsed") or entry.get("updated_parsed")
             or entry.get("published") or entry.get("updated")
         )
+        # YouTube-Shorts-Heuristik: /shorts/ URL oder #short(s)-Hashtag
+        title_raw = entry.get("title") or ""
+        desc_raw = entry.get("summary") or ""
+        link_raw = entry.get("link") or ""
+        id_raw = entry.get("id") or ""
+        is_short = bool(
+            ("/shorts/" in link_raw.lower())
+            or ("/shorts/" in id_raw.lower())
+            or (
+                media_url and "youtube.com" in media_url
+                and (SHORTS_HASHTAG_RE.search(title_raw) or SHORTS_HASHTAG_RE.search(desc_raw))
+            )
+        )
         # Deduplizierung: external_id > guid > kanonische URL > Content-Hash
         dedupe = _content_hash(guid, link, entry.get("title"), content_text)[:64]
         if guid:
@@ -269,5 +286,6 @@ def _parse_xml_feed(content: bytes, feed_url: str) -> ParsedFeed:
             canonical_url=link, media_type=media_type, media_url=media_url,
             thumbnail_url=thumbnail, published_at=published,
             content_hash=_content_hash(entry.get("title"), content_text),
+            is_short=is_short,
         ))
     return result

@@ -69,6 +69,9 @@ async def refresh_feed(db: AsyncSession, feed: Feed) -> int:
         meta["audio_ratio"] = round(audio_count / max(total, 1), 2)
         feed.metadata_json = meta
 
+    # Nutzeroption: YouTube-Shorts beim Import überspringen
+    hide_shorts = bool((feed.metadata_json or {}).get("hide_shorts"))
+
     existing = set(
         (await db.execute(
             select(FeedItem.dedupe_key).where(FeedItem.feed_id == feed.id)
@@ -81,9 +84,10 @@ async def refresh_feed(db: AsyncSession, feed: Feed) -> int:
     for item in parsed.items:
         if item.dedupe_key in existing:
             continue
+        if hide_shorts and item.is_short:
+            continue
         # Beim Erstimport: nur Items der letzten 7 Tage aufnehmen
         if is_initial and item.published_at and item.published_at < cutoff:
-            continue
             continue
         db_item = FeedItem(
             feed_id=feed.id,
@@ -100,6 +104,7 @@ async def refresh_feed(db: AsyncSession, feed: Feed) -> int:
             media_url=item.media_url,
             thumbnail_url=item.thumbnail_url,
             published_at=item.published_at,
+            raw_payload_json={"is_short": item.is_short},
             content_hash=item.content_hash,
         )
         db.add(db_item)

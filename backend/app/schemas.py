@@ -51,6 +51,7 @@ class FeedUpdateIn(BaseModel):
     enabled: bool | None = None
     refresh_interval_minutes: int | None = Field(default=None, ge=15, le=1440)
     icon_type: str | None = Field(default=None, pattern="^(auto|podcast|youtube|rss|globe)$")
+    hide_shorts: bool | None = None
 
 
 class FeedOut(BaseModel):
@@ -111,6 +112,10 @@ class ItemStateIn(BaseModel):
     confirm: bool = False  # true = "ja, trotzdem entspeichern/löschen"
 
 
+class ItemShortFlagIn(BaseModel):
+    is_short: bool
+
+
 class BulkActionIn(BaseModel):
     ids: list[str]
     action: str  # mark_read | mark_unread | star | unstar | archive | unarchive
@@ -140,6 +145,8 @@ class ItemOut(BaseModel):
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    is_short: bool = False
+    is_short_manual: bool | None = None
     feed: FeedRef | None = None
     state: StateOut | None = None
 
