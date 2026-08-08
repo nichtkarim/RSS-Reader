@@ -23,12 +23,15 @@ describe("parseYouTubeInput", () => {
     const id = "UCsBjURrPoezykLs9EqgamOA";
     expect(parseYouTubeInput(id)).toEqual({ kind: "channel_id", value: id });
     expect(parseYouTubeInput(`https://www.youtube.com/channel/${id}`)).toEqual({ kind: "channel_id", value: id });
+    expect(parseYouTubeInput(`https://www.youtube.com/channel/${id}/videos`)).toEqual({ kind: "channel_id", value: id });
   });
   it("erkennt Playlists", () => {
     expect(parseYouTubeInput("https://www.youtube.com/playlist?list=PLabc123").kind).toBe("playlist_id");
+    expect(parseYouTubeInput("https://www.youtube.com/playlist?list=UUabc123").kind).toBe("playlist_id");
   });
   it("erkennt Handle-URLs", () => {
     expect(parseYouTubeInput("https://www.youtube.com/@Fireship")).toEqual({ kind: "handle", value: "Fireship" });
+    expect(parseYouTubeInput("https://www.youtube.com/@Fireship/videos")).toEqual({ kind: "handle", value: "Fireship" });
   });
   it("gibt unknown bei ungültiger Eingabe zurück", () => {
     expect(parseYouTubeInput("xyz").kind).toBe("unknown");

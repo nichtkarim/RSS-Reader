@@ -93,6 +93,9 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
   const [resumeAt, setResumeAt] = useState<number | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
   const [fallbackStartAt, setFallbackStartAt] = useState<number>(0);
+  const currentTimeRef = useRef(0);
+  const readyRef = useRef(false);
+  const fallbackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const fallbackSrc = videoId
@@ -143,6 +146,7 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
 
   function rebuildPlayer() {
     setReady(false);
+    readyRef.current = false;
     setPlaying(false);
     playerRef.current = null;
     setPlayerVersion((v) => v + 1);
@@ -173,6 +177,7 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
           onReady: () => {
             if (!playerRef.current) return;
             setReady(true);
+            readyRef.current = true;
             const d = getPlayerDuration();
             setDuration(d);
             const saved = getProgress(vid);
@@ -193,6 +198,7 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
             if (state === 0) {
               setPlaying(false);
               saveProgress(vid, 0);
+              currentTimeRef.current = 0;
               setCurrentTime(0);
               setResumeAt(null);
             }
@@ -204,6 +210,7 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
         if (!playerRef.current) return;
         const t = getPlayerCurrentTime();
         const d = getPlayerDuration();
+        currentTimeRef.current = t;
         setCurrentTime(t);
         if (d > 0) setDuration(d);
         saveProgress(vid, t);
@@ -212,7 +219,7 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
       // Manche Browser/Erweiterungen lassen onReady nie feuern.
       // Dann nach kurzer Zeit auf einen nativen Fallback wechseln.
       readyTimeout = setTimeout(() => {
-        if (!ready && !cancelled) {
+        if (!readyRef.current && !cancelled) {
           setFallbackMode(true);
         }
       }, 5000);
@@ -242,18 +249,54 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
       cancelled = true;
       if (timer) clearInterval(timer);
       if (readyTimeout) clearTimeout(readyTimeout);
-      saveProgress(vid, currentTime);
+      if (fallbackTimerRef.current) {
+        clearInterval(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      saveProgress(vid, currentTimeRef.current);
       safeStop();
       playerRef.current = null;
       setPlaying(false);
       setReady(false);
+      readyRef.current = false;
     };
-  }, [containerId, videoId, ready, currentTime]);
+  }, [containerId, videoId]);
+
+  useEffect(() => {
+    if (!fallbackMode || !playing || !videoId) {
+      if (fallbackTimerRef.current) {
+        clearInterval(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let startedAt = Date.now() - currentTimeRef.current * 1000;
+
+    fallbackTimerRef.current = setInterval(() => {
+      if (cancelled) return;
+      const next = Math.max(0, (Date.now() - startedAt) / 1000);
+      currentTimeRef.current = next;
+      setCurrentTime(next);
+      saveProgress(videoId, next);
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+      if (fallbackTimerRef.current) {
+        clearInterval(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+    };
+  }, [fallbackMode, playing, videoId]);
 
   function startAudio() {
     if (!videoId) return;
     if (fallbackMode) {
-      const startAt = resumeAt ?? currentTime;
+      const startAt = resumeAt ?? currentTimeRef.current;
+      currentTimeRef.current = startAt > 0 ? startAt : 0;
+      setCurrentTime(currentTimeRef.current);
       setFallbackStartAt(startAt > 0 ? startAt : 0);
       setPlaying(true);
       return;
@@ -267,6 +310,7 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
       const next = Math.min(resumeAt, Math.max(duration - 2, 0));
       if (safeSeek(next)) {
         setCurrentTime(next);
+        currentTimeRef.current = next;
       }
       setResumeAt(null);
     }
@@ -294,7 +338,10 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
     const d = getPlayerDuration() || duration;
     const t = getPlayerCurrentTime() || currentTime;
     const next = Math.max(0, Math.min(t + seconds, d || t + seconds));
-    if (safeSeek(next)) setCurrentTime(next);
+    if (safeSeek(next)) {
+      setCurrentTime(next);
+      currentTimeRef.current = next;
+    }
     if (videoId) saveProgress(videoId, next);
   }
 
@@ -302,21 +349,30 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
     if (fallbackMode) return;
     if (!playerRef.current || !duration) return;
     const next = Math.max(0, Math.min(duration, (pct / 100) * duration));
-    if (safeSeek(next)) setCurrentTime(next);
+    if (safeSeek(next)) {
+      setCurrentTime(next);
+      currentTimeRef.current = next;
+    }
     setResumeAt(null);
     if (videoId) saveProgress(videoId, next);
   }
 
   function resumeFromSaved() {
     if (fallbackMode) {
-      if (resumeAt) setFallbackStartAt(resumeAt);
+      const next = resumeAt ?? 0;
+      setFallbackStartAt(next);
+      currentTimeRef.current = next;
+      setCurrentTime(next);
       setResumeAt(null);
       setPlaying(true);
       return;
     }
     if (!playerRef.current || !resumeAt) return;
     const next = Math.min(resumeAt, Math.max(duration - 2, 0));
-    if (safeSeek(next)) setCurrentTime(next);
+    if (safeSeek(next)) {
+      setCurrentTime(next);
+      currentTimeRef.current = next;
+    }
     setResumeAt(null);
     if (safePlay()) setPlaying(true);
   }
@@ -325,15 +381,17 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
     if (fallbackMode) {
       if (videoId) saveProgress(videoId, 0);
       setFallbackStartAt(0);
+      currentTimeRef.current = 0;
+      setCurrentTime(0);
       setResumeAt(null);
       setPlaying(true);
       return;
     }
     if (!playerRef.current || !videoId) return;
-          {!fallbackMode && (
-            <div id={containerId} className="absolute -left-[9999px] top-0 h-[180px] w-[320px] opacity-0 pointer-events-none" aria-hidden />
-          )}
-    if (safeSeek(0)) setCurrentTime(0);
+    if (safeSeek(0)) {
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+    }
     setResumeAt(null);
     saveProgress(videoId, 0);
     if (safePlay()) setPlaying(true);
@@ -363,17 +421,17 @@ export function YouTubeAudioPlayer({ url, title }: { url: string; title: string 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{title}</p>
           <p className="text-xs text-muted-foreground">
-            {fmt(currentTime)} / {fmt(duration)} · YouTube Audio-Modus {fallbackMode ? "Fallback-Player" : (ready ? "bereit" : "verbinde...")}
+            {fmt(currentTime)} / {fmt(duration)} · YouTube Audio-Modus {fallbackMode ? "Audio-Fallback aktiv" : (ready ? "bereit" : "verbinde...")}
           </p>
         </div>
 
-      {fallbackMode && playing && (
-        <div className="px-3 pb-3">
+      {fallbackMode && (
+        <div className="absolute -left-[9999px] top-0 h-px w-px overflow-hidden" aria-hidden>
           <iframe
             key={fallbackSrc}
             src={fallbackSrc}
             title={`YouTube Audio Fallback: ${title}`}
-            className="aspect-video w-full rounded-md"
+            className="h-full w-full"
             allow="autoplay; encrypted-media; picture-in-picture"
             allowFullScreen
           />

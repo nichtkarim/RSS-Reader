@@ -21,6 +21,7 @@ def test_ssrf_blocks_private_hosts():
 def test_youtube_parse_handle():
     assert parse_youtube_input("@Fireship") == {"kind": "handle", "value": "Fireship"}
     assert parse_youtube_input("https://www.youtube.com/@Fireship") == {"kind": "handle", "value": "Fireship"}
+    assert parse_youtube_input("https://www.youtube.com/@Fireship/videos") == {"kind": "handle", "value": "Fireship"}
 
 
 def test_youtube_parse_channel_id():
@@ -32,6 +33,7 @@ def test_youtube_parse_channel_id():
 def test_youtube_parse_playlist():
     p = parse_youtube_input("https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf")
     assert p["kind"] == "playlist_id"
+    assert parse_youtube_input("https://www.youtube.com/playlist?list=UUrAXtmErZgOeiKm4sgNOknGvNjby9efdf")["kind"] == "playlist_id"
 
 
 def test_youtube_feed_url():

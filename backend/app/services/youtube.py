@@ -12,6 +12,9 @@ from app.services.fetcher import fetch_url, FeedFetchError
 
 CHANNEL_ID_RE = re.compile(r"^UC[\w-]{22}$")
 PLAYLIST_ID_RE = re.compile(r"^(PL|UU|LL|RD|OL)[\w-]+$")
+HANDLE_URL_RE = re.compile(r"youtube\.(?:com|com\.br|de|co\.uk|fr|es|it|nl|pl|ru|jp|kr|ca|au|co\.jp|in)/@([\w.-]+)(?:[/?#]|$)", re.IGNORECASE)
+CHANNEL_URL_RE = re.compile(r"youtube\.(?:com|com\.br|de|co\.uk|fr|es|it|nl|pl|ru|jp|kr|ca|au|co\.jp|in)/channel/(UC[\w-]{22})(?:[/?#]|$)", re.IGNORECASE)
+PLAYLIST_URL_RE = re.compile(r"[?&]list=((?:PL|UU|LL|RD|OL)[\w-]+)", re.IGNORECASE)
 
 
 class YouTubeResolutionError(Exception):
@@ -27,20 +30,20 @@ def parse_youtube_input(raw: str) -> dict:
         return {"kind": "channel_id", "value": v}
     if PLAYLIST_ID_RE.match(v):
         return {"kind": "playlist_id", "value": v}
-    if m := re.search(r"youtube\.com/channel/(UC[\w-]{22})", v):
+    if m := CHANNEL_URL_RE.search(v):
         return {"kind": "channel_id", "value": m.group(1)}
-    if m := re.search(r"youtube\.com/@([\w.-]+)", v):
+    if m := HANDLE_URL_RE.search(v):
         return {"kind": "handle", "value": m.group(1)}
-    if m := re.search(r"youtube\.com/c/([\w.-]+)", v):
+    if m := re.search(r"youtube\.(?:com|com\.br|de|co\.uk|fr|es|it|nl|pl|ru|jp|kr|ca|au|co\.jp|in)/c/([\w.-]+)(?:[/?#]|$)", v, re.IGNORECASE):
         return {"kind": "handle", "value": m.group(1)}
-    if m := re.search(r"youtube\.com/user/([\w.-]+)", v):
+    if m := re.search(r"youtube\.(?:com|com\.br|de|co\.uk|fr|es|it|nl|pl|ru|jp|kr|ca|au|co\.jp|in)/user/([\w.-]+)(?:[/?#]|$)", v, re.IGNORECASE):
         return {"kind": "user", "value": m.group(1)}
-    if m := re.search(r"[?&]list=((?:PL|UU|LL|RD|OL)[\w-]+)", v):
+    if m := PLAYLIST_URL_RE.search(v):
         return {"kind": "playlist_id", "value": m.group(1)}
     if "youtube.com/feeds/videos.xml" in v:
         return {"kind": "rss_url", "value": v}
     raise YouTubeResolutionError(
-        "Eingabe nicht erkannt. Beispiele: @Handle, UC…, PL…, Kanal- oder Playlist-URL."
+        "Eingabe nicht erkannt. Beispiele: @Handle, UC…, PL…/UU…/LL…/RD…/OL…, Kanal- oder Playlist-URL."
     )
 
 
